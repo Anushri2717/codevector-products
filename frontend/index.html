@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProductVault</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3a;
+      --accent: #6c63ff; --accent2: #a78bfa; --text: #e8e9f0;
+      --muted: #7b7e99; --green: #34d399; --radius: 10px;
+      --font: 'Inter', system-ui, sans-serif;
+    }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; font-size: 13px; }
+    header { border-bottom: 1px solid var(--border); padding: 0 32px; height: 52px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--bg); z-index: 10; }
+    .logo { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.02em; }
+    .logo span { color: var(--accent2); }
+    .total-badge { font-size: 0.68rem; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; }
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; align-items: center; }
+    .filter-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-right: 4px; }
+    .cat-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 20px; padding: 4px 12px; font-size: 0.7rem; cursor: pointer; transition: all 0.15s; font-family: var(--font); }
+    .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .stats-bar { display: flex; gap: 16px; margin-bottom: 16px; font-size: 0.7rem; color: var(--muted); align-items: center; }
+    .stats-bar strong { color: var(--text); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; transition: border-color 0.15s, transform 0.15s; }
+    .card:hover { border-color: #3a3d52; transform: translateY(-1px); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .card-id { font-size: 0.62rem; color: var(--muted); font-family: monospace; }
+    .category-tag { font-size: 0.62rem; padding: 2px 7px; border-radius: 4px; background: rgba(108,99,255,0.15); color: var(--accent2); border: 1px solid rgba(108,99,255,0.25); }
+    .card-name { font-size: 0.78rem; font-weight: 600; color: var(--text); margin-bottom: 10px; line-height: 1.35; }
+    .card-bottom { display: flex; justify-content: space-between; align-items: center; }
+    .price { font-size: 0.88rem; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+    .date { font-size: 0.62rem; color: var(--muted); }
+    .pagination { margin-top: 28px; display: flex; gap: 10px; justify-content: center; align-items: center; }
+    .page-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); padding: 8px 18px; font-size: 0.75rem; cursor: pointer; transition: all 0.15s; font-family: var(--font); font-weight: 500; }
+    .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent2); }
+    .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .page-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .page-btn.primary:hover:not(:disabled) { background: #5a52e0; border-color: #5a52e0; color: #fff; }
+    .page-info { font-size: 0.7rem; color: var(--muted); padding: 0 8px; }
+    .card.loading { background: linear-gradient(90deg, var(--surface) 25%, #1e2133 50%, var(--surface) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .empty { grid-column: 1/-1; text-align: center; padding: 60px 0; color: var(--muted); font-size: 0.8rem; }
+    .scroll-top { position: fixed; bottom: 24px; right: 24px; background: var(--accent); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 1rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+    .scroll-top.visible { opacity: 1; pointer-events: auto; }
+    @media (max-width: 600px) {
+      header { padding: 0 16px; }
+      main { padding: 16px 12px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+<header>
+  <div class="logo">Product<span>Vault</span></div>
+  <div class="total-badge" id="totalBadge">200,000 products</div>
+</header>
+<main>
+  <div class="filters" id="filters">
+    <span class="filter-label">Category</span>
+    <button class="cat-btn active" data-cat="">All</button>
+  </div>
+  <div class="stats-bar">
+    <span>Page <strong id="pageNum">1</strong></span>
+    <span>Showing <strong id="showingCount">—</strong> products</span>
+    <span id="categoryLabel"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="pagination">
+    <button class="page-btn" id="prevBtn" disabled>← Previous</button>
+    <span class="page-info" id="pageInfo">Page 1</span>
+    <button class="page-btn primary" id="nextBtn" disabled>Next →</button>
+  </div>
+</main>
+<button class="scroll-top" id="scrollTop">↑</button>
+<script>
+  const API = '';
+  const CATEGORIES = ['Electronics','Clothing','Books','Home & Garden','Sports','Toys','Beauty','Automotive','Food & Grocery','Jewelry'];
+  let state = { category: '', cursors: [null], page: 1, hasNextPage: false };
+
+  const filtersEl = document.getElementById('filters');
+  CATEGORIES.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn'; btn.dataset.cat = cat; btn.textContent = cat;
+    filtersEl.appendChild(btn);
+  });
+
+  filtersEl.addEventListener('click', e => {
+    if (!e.target.matches('.cat-btn')) return;
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    state = { category: e.target.dataset.cat, cursors: [null], page: 1, hasNextPage: false };
+    loadPage();
+  });
+
+  document.getElementById('prevBtn').addEventListener('click', () => { if (state.page > 1) { state.page--; loadPage(); } });
+  document.getElementById('nextBtn').addEventListener('click', () => { if (state.hasNextPage) { state.page++; loadPage(); } });
+
+  const scrollTopBtn = document.getElementById('scrollTop');
+  window.addEventListener('scroll', () => scrollTopBtn.classList.toggle('visible', window.scrollY > 400));
+  scrollTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  function formatDate(iso) {
+    return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function renderSkeletons() {
+    document.getElementById('grid').innerHTML = Array.from({ length: 20 }, () =>
+      `<div class="card loading" style="min-height:95px"></div>`
+    ).join('');
+  }
+
+  function renderProducts(products) {
+    const grid = document.getElementById('grid');
+    if (!products.length) { grid.innerHTML = `<div class="empty">No products found.</div>`; return; }
+    grid.innerHTML = products.map(p => `
+      <div class="card">
+        <div class="card-top"><span class="card-id">#${p.id}</span><span class="category-tag">${p.category}</span></div>
+        <div class="card-name">${p.name}</div>
+        <div class="card-bottom"><span class="price">$${parseFloat(p.price).toFixed(2)}</span><span class="date">${formatDate(p.created_at)}</span></div>
+      </div>`).join('');
+  }
+
+  async function loadPage() {
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    prevBtn.disabled = nextBtn.disabled = true;
+    renderSkeletons();
+
+    const params = new URLSearchParams({ limit: 20 });
+    if (state.category) params.set('category', state.category);
+    const cursor = state.cursors[state.page - 1];
+    if (cursor) params.set('cursor', cursor);
+
+    try {
+      const data = await fetch(`${API}/api/products?${params}`).then(r => r.json());
+      if (data.nextCursor && state.cursors.length <= state.page) state.cursors.push(data.nextCursor);
+      state.hasNextPage = data.hasNextPage;
+      renderProducts(data.products);
+      document.getElementById('pageNum').textContent = state.page;
+      document.getElementById('showingCount').textContent = data.products.length;
+      document.getElementById('categoryLabel').textContent = state.category ? `in ${state.category}` : 'across all categories';
+      document.getElementById('pageInfo').textContent = `Page ${state.page}`;
+      prevBtn.disabled = state.page <= 1;
+      nextBtn.disabled = !state.hasNextPage;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      document.getElementById('grid').innerHTML = `<div class="empty">Failed to load. Is the server running?</div>`;
+    }
+  }
+
+  loadPage();
+</script>
+</body>
+</html>
